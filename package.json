@@ -1,8 +1,8 @@
 {
-  "name": "nas-transfer-hub",
+  "name": "transferr",
   "version": "0.1.0",
   "private": true,
-  "description": "A secure file transfer and client workspace platform backed by Synology NAS storage.",
+  "description": "A public file transfer and client workspace platform backed by private NAS storage.",
   "workspaces": [
     "apps/*",
     "packages/*"

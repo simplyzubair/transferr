@@ -7,10 +7,11 @@ import { formatBytes } from "@/lib/utils";
 export const dynamic = "force-dynamic";
 
 export default async function AdminPage() {
-  const [users, providers, auditLogs] = await Promise.all([
+  const [users, providers, auditLogs, accessGrants] = await Promise.all([
     prisma.user.findMany({ include: { role: true }, orderBy: { createdAt: "desc" }, take: 20 }),
     prisma.storageProvider.findMany({ orderBy: { createdAt: "asc" } }),
-    prisma.auditLog.findMany({ orderBy: { createdAt: "desc" }, take: 10 })
+    prisma.auditLog.findMany({ orderBy: { createdAt: "desc" }, take: 10 }),
+    prisma.publicAccessGrant.findMany({ include: { workspace: { select: { name: true } } }, orderBy: { createdAt: "desc" }, take: 20 })
   ]);
 
   return (
@@ -55,6 +56,26 @@ export default async function AdminPage() {
           </CardContent>
         </Card>
       </div>
+      <Card>
+        <CardHeader>
+          <CardTitle>Public access links</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          {accessGrants.map((grant) => (
+            <div key={grant.id} className="flex flex-col gap-2 rounded-md border border-zinc-100 px-3 py-2 text-sm md:flex-row md:items-center md:justify-between">
+              <div className="min-w-0">
+                <div className="truncate font-medium text-zinc-900">{grant.name}</div>
+                <div className="truncate text-xs text-zinc-500">/access/{grant.token} · {grant.workspace?.name ?? "General storage"}</div>
+              </div>
+              <div className="flex gap-2">
+                <Badge>{grant.allowUpload ? "Upload" : "No upload"}</Badge>
+                <Badge>{grant.allowDownload ? "Download" : "No download"}</Badge>
+              </div>
+            </div>
+          ))}
+          {accessGrants.length === 0 ? <p className="text-sm text-zinc-500">No public access links yet.</p> : null}
+        </CardContent>
+      </Card>
       <Card>
         <CardHeader>
           <CardTitle>Audit logs</CardTitle>

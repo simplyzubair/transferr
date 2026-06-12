@@ -14,7 +14,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "NAS Transfer Hub",
+  title: "transferr",
   description: "Secure file transfers and client workspaces backed by private NAS storage.",
 };
 

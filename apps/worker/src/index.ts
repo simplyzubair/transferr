@@ -119,4 +119,4 @@ notificationWorker.on("failed", (job, error) => {
   console.error(`Notification job ${job?.id} failed`, error);
 });
 
-console.log("NAS Transfer Hub worker started.");
+console.log("transferr worker started.");

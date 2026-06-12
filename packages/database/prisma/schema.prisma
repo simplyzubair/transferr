@@ -103,6 +103,7 @@ model User {
   guestUploads      GuestUpload[]
   folders           Folder[]         @relation("FolderOwner")
   createdWorkspaces Workspace[]      @relation("WorkspaceCreator")
+  createdAccessGrants PublicAccessGrant[] @relation("AccessGrantCreator")
   quotas            Quota[]
 
   @@index([roleId])
@@ -165,6 +166,7 @@ model Workspace {
   files       File[]
   transfers   Transfer[]
   quotas      Quota[]
+  accessGrants PublicAccessGrant[]
 
   @@index([createdById])
 }
@@ -196,6 +198,7 @@ model Folder {
   workspace   Workspace?            @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
   owner       User?                 @relation("FolderOwner", fields: [ownerId], references: [id], onDelete: SetNull)
   files       File[]
+  accessGrants PublicAccessGrant[]
 
   @@index([parentId])
   @@index([workspaceId])
@@ -318,17 +321,47 @@ model ShareLink {
 model GuestUpload {
   id            String     @id @default(cuid())
   shareLinkId   String?
+  accessGrantId String?
   fileId        String?
   uploaderEmail String?
   userId        String?
   createdAt     DateTime   @default(now())
   shareLink     ShareLink? @relation(fields: [shareLinkId], references: [id], onDelete: SetNull)
+  accessGrant   PublicAccessGrant? @relation(fields: [accessGrantId], references: [id], onDelete: SetNull)
   file          File?      @relation(fields: [fileId], references: [id], onDelete: SetNull)
   user          User?      @relation(fields: [userId], references: [id], onDelete: SetNull)
 
   @@index([shareLinkId])
+  @@index([accessGrantId])
   @@index([fileId])
   @@index([userId])
+}
+
+model PublicAccessGrant {
+  id             String      @id @default(cuid())
+  name           String
+  token          String      @unique
+  passphraseHash String
+  allowUpload    Boolean     @default(true)
+  allowDownload  Boolean     @default(true)
+  workspaceId    String?
+  folderId       String?
+  maxUploadBytes BigInt?
+  expiresAt      DateTime?
+  revokedAt      DateTime?
+  lastAccessedAt DateTime?
+  createdById    String?
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+  workspace      Workspace?  @relation(fields: [workspaceId], references: [id], onDelete: SetNull)
+  folder         Folder?     @relation(fields: [folderId], references: [id], onDelete: SetNull)
+  createdBy      User?       @relation("AccessGrantCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  guestUploads   GuestUpload[]
+
+  @@index([workspaceId])
+  @@index([folderId])
+  @@index([expiresAt])
+  @@index([revokedAt])
 }
 
 model Notification {

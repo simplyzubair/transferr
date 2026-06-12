@@ -37,7 +37,7 @@ services:
     ports:
       - "3000:3000"
     volumes:
-      - app-storage:/data
+      - ${TRANSFERR_DATA_PATH:-./storage}:/data
     depends_on:
       postgres:
         condition: service_healthy
@@ -55,7 +55,7 @@ services:
       STORAGE_LOCAL_ROOT: /data/files
       UPLOAD_TMP_ROOT: /data/tmp
     volumes:
-      - app-storage:/data
+      - ${TRANSFERR_DATA_PATH:-./storage}:/data
     depends_on:
       postgres:
         condition: service_healthy
@@ -65,4 +65,3 @@ services:
 
 volumes:
   postgres-data:
-  app-storage:

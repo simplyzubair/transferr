@@ -17,7 +17,7 @@ export default async function Home() {
               Private NAS storage, public client delivery
             </div>
             <h1 className="mt-5 max-w-2xl text-4xl font-semibold tracking-normal text-zinc-950 sm:text-5xl">
-              NAS Transfer Hub
+              transferr
             </h1>
             <p className="mt-4 max-w-xl text-base leading-7 text-zinc-600">
               Send large design files, collect client uploads, and manage shared workspaces while keeping originals behind a secure storage adapter.

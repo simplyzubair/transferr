@@ -64,3 +64,18 @@ export const storageProviderSchema = z.object({
   isDefault: z.boolean().default(true),
   config: z.record(z.string(), z.unknown())
 });
+
+export const publicAccessGrantSchema = z.object({
+  name: z.string().min(1).max(160),
+  passphrase: z.string().min(8).max(160),
+  allowUpload: z.boolean().default(true),
+  allowDownload: z.boolean().default(true),
+  workspaceId: z.string().optional(),
+  folderId: z.string().optional(),
+  maxUploadBytes: z.number().int().positive().max(MAX_UPLOAD_BYTES).optional(),
+  expiresAt: z.string().datetime().nullable().optional()
+});
+
+export const publicAccessVerifySchema = z.object({
+  passphrase: z.string().min(1).max(160)
+});

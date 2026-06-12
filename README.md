@@ -1,6 +1,6 @@
-# NAS Transfer Hub
+# transferr
 
-NAS Transfer Hub is a secure file-transfer and client workspace app for design teams. The web app and API run on a VPS/cloud host while file originals stay behind a configurable storage adapter, starting with local storage and Synology-friendly SFTP.
+transferr is a public file-transfer and client workspace app for design teams. The web app and API run on a VPS/cloud host while file originals stay behind a configurable storage adapter, starting with local storage and Synology-friendly SFTP.
 
 ## Current MVP
 
@@ -49,7 +49,11 @@ For local development without Docker, set `DATABASE_URL`, `REDIS_HOST`, `STORAGE
 
 ## Synology DS723+ Storage
 
-Keep the NAS private. Do not expose public DSM/WebDAV/SFTP links to users. Configure an SFTP provider in the admin page or seed/configure a `StorageProvider` record with:
+Keep the NAS private. Do not expose public DSM/WebDAV/SFTP links to users.
+
+If transferr runs on the DS723+ through Coolify, set `TRANSFERR_DATA_PATH=/volume1/transferr` and use the default local adapter. The container writes to `/data/files`, which maps to `/volume1/transferr/files` on the NAS.
+
+If transferr runs outside the NAS, configure an SFTP provider in the admin page or seed/configure a `StorageProvider` record with:
 
 ```json
 {
@@ -63,6 +67,10 @@ Keep the NAS private. Do not expose public DSM/WebDAV/SFTP links to users. Confi
 ```
 
 The app remains the only public download/upload surface.
+
+## Public Deployment
+
+See [docs/COOLIFY_CLOUDFLARE.md](docs/COOLIFY_CLOUDFLARE.md) for the recommended DS723+ setup: Coolify deploys from GitHub, Cloudflare Tunnel publishes the transferr domain, and Synology file services remain private.
 
 ## Project Structure
 

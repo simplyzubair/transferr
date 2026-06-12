@@ -26,10 +26,10 @@ export async function AppShell({ children }: { children: ReactNode }) {
         <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3 sm:px-6 lg:px-8">
           <Link href="/dashboard" className="flex items-center gap-3">
             <span className="flex h-9 w-9 items-center justify-center rounded-md bg-emerald-700 text-sm font-bold text-white">
-              NH
+              tf
             </span>
             <span>
-              <span className="block text-sm font-semibold leading-4">NAS Transfer Hub</span>
+              <span className="block text-sm font-semibold leading-4">transferr</span>
               <span className="block text-xs text-zinc-500">Secure client file delivery</span>
             </span>
           </Link>

@@ -1,6 +1,6 @@
 # NAS Storage Notes
 
-NAS Transfer Hub uses a storage adapter so public users never receive direct NAS URLs.
+transferr uses a storage adapter so public users never receive direct NAS URLs.
 
 ## Adapter Contract
 
