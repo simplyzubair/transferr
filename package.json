@@ -1,0 +1,33 @@
+{
+  "name": "nas-transfer-hub",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A secure file transfer and client workspace platform backed by Synology NAS storage.",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "npm run dev -w @nas/web",
+    "worker:dev": "npm run dev -w @nas/worker",
+    "build": "npm run build -ws",
+    "lint": "npm run lint -w @nas/web",
+    "typecheck": "tsc -p tsconfig.base.json --noEmit",
+    "db:generate": "prisma generate --schema packages/database/prisma/schema.prisma",
+    "db:push": "prisma db push --schema packages/database/prisma/schema.prisma",
+    "db:seed": "tsx packages/database/prisma/seed.ts",
+    "test:smoke": "npm run db:generate && npm run build",
+    "format": "prettier --write ."
+  },
+  "devDependencies": {
+    "dotenv": "^17.2.3",
+    "@types/node": "^20.19.25",
+    "prettier": "^3.7.4",
+    "prisma": "7.8.0",
+    "tsx": "^4.21.0",
+    "typescript": "^5.9.3"
+  },
+  "prisma": {
+    "seed": "tsx packages/database/prisma/seed.ts"
+  }
+}

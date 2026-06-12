@@ -1,0 +1,13 @@
+.next
+node_modules
+dist
+coverage
+.turbo
+.env
+.env.local
+.env.production
+storage
+tmp
+packages/database/generated
+*.log
+Dockerfile.local

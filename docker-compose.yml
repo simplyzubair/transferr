@@ -1,0 +1,68 @@
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: nas_transfer_hub
+      POSTGRES_USER: nas
+      POSTGRES_PASSWORD: nas
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U nas -d nas_transfer_hub"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  app:
+    build: .
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: postgresql://nas:nas@postgres:5432/nas_transfer_hub?schema=public
+      REDIS_HOST: redis
+      STORAGE_LOCAL_ROOT: /data/files
+      UPLOAD_TMP_ROOT: /data/tmp
+    ports:
+      - "3000:3000"
+    volumes:
+      - app-storage:/data
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    command: sh -c "npm run db:generate && npm run db:push && npm run db:seed && npm run start -w @nas/web"
+
+  worker:
+    build: .
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: postgresql://nas:nas@postgres:5432/nas_transfer_hub?schema=public
+      REDIS_HOST: redis
+      STORAGE_LOCAL_ROOT: /data/files
+      UPLOAD_TMP_ROOT: /data/tmp
+    volumes:
+      - app-storage:/data
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    command: sh -c "npm run db:generate && npm run start -w @nas/worker"
+
+volumes:
+  postgres-data:
+  app-storage:

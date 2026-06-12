@@ -1,0 +1,477 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+  runtime  = "nodejs"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum UserStatus {
+  ACTIVE
+  DISABLED
+}
+
+enum WorkspaceMemberRole {
+  OWNER
+  MANAGER
+  MEMBER
+  CLIENT
+}
+
+enum FolderPermissionLevel {
+  VIEWER
+  UPLOADER
+  EDITOR
+  OWNER
+}
+
+enum LinkSecurity {
+  PUBLIC
+  PASSWORD
+  EMAIL_OTP
+}
+
+enum LinkDeliveryMode {
+  DIRECT
+  PREVIEW
+}
+
+enum TransferStatus {
+  ACTIVE
+  EXPIRED
+  REVOKED
+}
+
+enum UploadSessionStatus {
+  INITIATED
+  UPLOADING
+  COMPLETE
+  ABORTED
+  EXPIRED
+}
+
+enum PreviewStatus {
+  PENDING
+  PROCESSING
+  READY
+  FAILED
+  UNSUPPORTED
+}
+
+enum NotificationType {
+  FILE_UPLOADED
+  FILE_DOWNLOADED
+  TRANSFER_VIEWED
+  UPLOAD_COMPLETED
+  LINK_EXPIRED
+  QUOTA_WARNING
+  WORKSPACE_INVITE
+  NEW_GUEST_UPLOAD
+}
+
+enum StorageProviderType {
+  LOCAL
+  SFTP
+  WEBDAV
+  SMB
+}
+
+model User {
+  id                String           @id @default(cuid())
+  email             String           @unique
+  name              String?
+  passwordHash      String?
+  googleId          String?          @unique
+  avatarUrl         String?
+  status            UserStatus       @default(ACTIVE)
+  roleId            String?
+  quotaBytes        BigInt?
+  usedBytes         BigInt           @default(0)
+  createdAt         DateTime         @default(now())
+  updatedAt         DateTime         @updatedAt
+  role              Role?            @relation(fields: [roleId], references: [id], onDelete: SetNull)
+  userPermissions   UserPermission[]
+  workspaceMembers  WorkspaceMember[]
+  uploadedFiles     File[]           @relation("FileUploader")
+  transfers         Transfer[]       @relation("TransferOwner")
+  uploadSessions    UploadSession[]
+  notifications     Notification[]
+  auditLogs         AuditLog[]       @relation("AuditActor")
+  downloadEvents    DownloadEvent[]
+  guestUploads      GuestUpload[]
+  folders           Folder[]         @relation("FolderOwner")
+  createdWorkspaces Workspace[]      @relation("WorkspaceCreator")
+  quotas            Quota[]
+
+  @@index([roleId])
+}
+
+model Role {
+  id          String           @id @default(cuid())
+  name        String
+  slug        String           @unique
+  description String?
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+  users       User[]
+  permissions RolePermission[]
+}
+
+model Permission {
+  id              String           @id @default(cuid())
+  key             String           @unique
+  label           String
+  description     String?
+  createdAt       DateTime         @default(now())
+  rolePermissions RolePermission[]
+  userPermissions UserPermission[]
+}
+
+model RolePermission {
+  roleId       String
+  permissionId String
+  role         Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@id([roleId, permissionId])
+}
+
+model UserPermission {
+  userId       String
+  permissionId String
+  allowed      Boolean    @default(true)
+  user         User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@id([userId, permissionId])
+}
+
+model Workspace {
+  id          String            @id @default(cuid())
+  name        String
+  slug        String            @unique
+  clientName  String?
+  description String?
+  quotaBytes  BigInt?
+  usedBytes   BigInt            @default(0)
+  createdById String?
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+  createdBy   User?             @relation("WorkspaceCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  members     WorkspaceMember[]
+  folders     Folder[]
+  files       File[]
+  transfers   Transfer[]
+  quotas      Quota[]
+
+  @@index([createdById])
+}
+
+model WorkspaceMember {
+  id          String              @id @default(cuid())
+  workspaceId String
+  userId      String
+  role        WorkspaceMemberRole @default(MEMBER)
+  createdAt   DateTime            @default(now())
+  workspace   Workspace           @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  user        User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([workspaceId, userId])
+  @@index([userId])
+}
+
+model Folder {
+  id          String                @id @default(cuid())
+  name        String
+  parentId    String?
+  workspaceId String?
+  ownerId     String?
+  permission  FolderPermissionLevel @default(EDITOR)
+  createdAt   DateTime              @default(now())
+  updatedAt   DateTime              @updatedAt
+  parent      Folder?               @relation("FolderHierarchy", fields: [parentId], references: [id], onDelete: Cascade)
+  children    Folder[]              @relation("FolderHierarchy")
+  workspace   Workspace?            @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  owner       User?                 @relation("FolderOwner", fields: [ownerId], references: [id], onDelete: SetNull)
+  files       File[]
+
+  @@index([parentId])
+  @@index([workspaceId])
+  @@index([ownerId])
+}
+
+model File {
+  id                String           @id @default(cuid())
+  name              String
+  type              String
+  extension         String?
+  size              BigInt
+  storagePath       String
+  checksum          String?
+  tags              String[]         @default([])
+  storageProviderId String?
+  uploaderId        String?
+  workspaceId       String?
+  folderId          String?
+  currentVersionId  String?
+  uploadSessionId   String?          @unique
+  createdAt         DateTime         @default(now())
+  modifiedAt        DateTime         @default(now())
+  updatedAt         DateTime         @updatedAt
+  storageProvider   StorageProvider? @relation(fields: [storageProviderId], references: [id], onDelete: SetNull)
+  uploader          User?            @relation("FileUploader", fields: [uploaderId], references: [id], onDelete: SetNull)
+  workspace         Workspace?       @relation(fields: [workspaceId], references: [id], onDelete: SetNull)
+  folder            Folder?          @relation(fields: [folderId], references: [id], onDelete: SetNull)
+  currentVersion    FileVersion?     @relation("CurrentFileVersion", fields: [currentVersionId], references: [id], onDelete: SetNull)
+  versions          FileVersion[]    @relation("FileVersions")
+  transferFiles     TransferFile[]
+  previewAssets     PreviewAsset[]
+  downloadEvents    DownloadEvent[]
+  guestUploads      GuestUpload[]
+  uploadSession     UploadSession?   @relation(fields: [uploadSessionId], references: [id], onDelete: SetNull)
+
+  @@index([workspaceId])
+  @@index([folderId])
+  @@index([uploaderId])
+  @@index([storageProviderId])
+  @@index([createdAt])
+}
+
+model FileVersion {
+  id          String   @id @default(cuid())
+  fileId      String
+  version     Int
+  size        BigInt
+  storagePath String
+  checksum    String?
+  createdById String?
+  createdAt   DateTime @default(now())
+  file        File     @relation("FileVersions", fields: [fileId], references: [id], onDelete: Cascade)
+  currentFor  File[]   @relation("CurrentFileVersion")
+
+  @@unique([fileId, version])
+}
+
+model Transfer {
+  id             String           @id @default(cuid())
+  title          String
+  message        String?
+  ownerId        String?
+  workspaceId    String?
+  deliveryMode   LinkDeliveryMode @default(PREVIEW)
+  security       LinkSecurity     @default(PUBLIC)
+  status         TransferStatus   @default(ACTIVE)
+  recipients     String[]         @default([])
+  expiresAt      DateTime?
+  viewCount      Int              @default(0)
+  downloadCount  Int              @default(0)
+  lastAccessedAt DateTime?
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+  owner          User?            @relation("TransferOwner", fields: [ownerId], references: [id], onDelete: SetNull)
+  workspace      Workspace?       @relation(fields: [workspaceId], references: [id], onDelete: SetNull)
+  files          TransferFile[]
+  shareLinks     ShareLink[]
+  downloadEvents DownloadEvent[]
+
+  @@index([ownerId])
+  @@index([workspaceId])
+  @@index([status])
+  @@index([expiresAt])
+}
+
+model TransferFile {
+  transferId String
+  fileId     String
+  transfer   Transfer @relation(fields: [transferId], references: [id], onDelete: Cascade)
+  file       File     @relation(fields: [fileId], references: [id], onDelete: Cascade)
+
+  @@id([transferId, fileId])
+}
+
+model ShareLink {
+  id             String           @id @default(cuid())
+  transferId     String
+  token          String           @unique
+  deliveryMode   LinkDeliveryMode @default(PREVIEW)
+  security       LinkSecurity     @default(PUBLIC)
+  passwordHash   String?
+  otpEmail       String?
+  otpHash        String?
+  otpExpiresAt   DateTime?
+  revokedAt      DateTime?
+  expiresAt      DateTime?
+  viewCount      Int              @default(0)
+  downloadCount  Int              @default(0)
+  lastAccessedAt DateTime?
+  createdAt      DateTime         @default(now())
+  transfer       Transfer         @relation(fields: [transferId], references: [id], onDelete: Cascade)
+  guestUploads   GuestUpload[]
+  downloadEvents DownloadEvent[]
+
+  @@index([transferId])
+  @@index([expiresAt])
+}
+
+model GuestUpload {
+  id            String     @id @default(cuid())
+  shareLinkId   String?
+  fileId        String?
+  uploaderEmail String?
+  userId        String?
+  createdAt     DateTime   @default(now())
+  shareLink     ShareLink? @relation(fields: [shareLinkId], references: [id], onDelete: SetNull)
+  file          File?      @relation(fields: [fileId], references: [id], onDelete: SetNull)
+  user          User?      @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([shareLinkId])
+  @@index([fileId])
+  @@index([userId])
+}
+
+model Notification {
+  id        String           @id @default(cuid())
+  userId    String
+  type      NotificationType
+  title     String
+  body      String?
+  data      Json?
+  readAt    DateTime?
+  createdAt DateTime         @default(now())
+  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, readAt])
+  @@index([createdAt])
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  actorId   String?
+  action    String
+  entity    String
+  entityId  String?
+  ipAddress String?
+  userAgent String?
+  metadata  Json?
+  createdAt DateTime @default(now())
+  actor     User?    @relation("AuditActor", fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([actorId])
+  @@index([entity, entityId])
+  @@index([createdAt])
+}
+
+model Quota {
+  id          String     @id @default(cuid())
+  userId      String?
+  workspaceId String?
+  limitBytes  BigInt
+  usedBytes   BigInt     @default(0)
+  warnAtRatio Float      @default(0.8)
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+  workspace   Workspace? @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  user        User?      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([workspaceId])
+}
+
+model PreviewAsset {
+  id                String           @id @default(cuid())
+  fileId            String
+  storageProviderId String?
+  kind              String
+  status            PreviewStatus    @default(PENDING)
+  mimeType          String?
+  width             Int?
+  height            Int?
+  storagePath       String?
+  error             String?
+  createdAt         DateTime         @default(now())
+  updatedAt         DateTime         @updatedAt
+  file              File             @relation(fields: [fileId], references: [id], onDelete: Cascade)
+  storageProvider   StorageProvider? @relation(fields: [storageProviderId], references: [id], onDelete: SetNull)
+
+  @@index([fileId])
+  @@index([status])
+}
+
+model StorageProvider {
+  id           String              @id @default(cuid())
+  name         String
+  type         StorageProviderType @default(LOCAL)
+  config       Json
+  isDefault    Boolean             @default(false)
+  healthStatus String?
+  createdAt    DateTime            @default(now())
+  updatedAt    DateTime            @updatedAt
+  files        File[]
+  previews     PreviewAsset[]
+
+  @@index([type])
+}
+
+model DownloadEvent {
+  id          String     @id @default(cuid())
+  fileId      String?
+  transferId  String?
+  shareLinkId String?
+  userId      String?
+  ipAddress   String?
+  userAgent   String?
+  createdAt   DateTime   @default(now())
+  file        File?      @relation(fields: [fileId], references: [id], onDelete: SetNull)
+  transfer    Transfer?  @relation(fields: [transferId], references: [id], onDelete: SetNull)
+  shareLink   ShareLink? @relation(fields: [shareLinkId], references: [id], onDelete: SetNull)
+  user        User?      @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([fileId])
+  @@index([transferId])
+  @@index([shareLinkId])
+  @@index([userId])
+  @@index([createdAt])
+}
+
+model UploadSession {
+  id                String              @id @default(cuid())
+  uploadId          String              @unique
+  fileName          String
+  contentType       String
+  size              BigInt
+  chunkSize         Int
+  totalChunks       Int
+  receivedChunks    Int                 @default(0)
+  checksum          String?
+  status            UploadSessionStatus @default(INITIATED)
+  duplicateBehavior String              @default("keep-both")
+  workspaceId       String?
+  folderId          String?
+  destinationType   String              @default("general")
+  destinationId     String?
+  createdById       String?
+  createdAt         DateTime            @default(now())
+  updatedAt         DateTime            @updatedAt
+  completedAt       DateTime?
+  createdBy         User?               @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  chunks            ChunkUpload[]
+  file              File?
+
+  @@index([createdById])
+  @@index([status])
+}
+
+model ChunkUpload {
+  id              String        @id @default(cuid())
+  uploadSessionId String
+  index           Int
+  size            Int
+  checksum        String?
+  storagePath     String
+  receivedAt      DateTime      @default(now())
+  uploadSession   UploadSession @relation(fields: [uploadSessionId], references: [id], onDelete: Cascade)
+
+  @@unique([uploadSessionId, index])
+}
